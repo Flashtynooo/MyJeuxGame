@@ -2,7 +2,7 @@
   "games": [
     {
       "id": "jeu-1",
-      "name": "Jeu 1",
+      "name": "Mon Premier Jeu",
       "version": "1.0.0",
       "entry_point": "index.html",
       "files": [
