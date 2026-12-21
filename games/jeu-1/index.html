@@ -1,1 +1,556 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Paliers</title>
+<meta name="claude:search" content="Jeu de réflexion en français sur grille 5x5 : on fait glisser des pousses numérotées, deux nombres identiques fusionnent en un nombre double. Un menu sombre aux spores lumineuses animées permet de choisir le nombre à atteindre pour gagner, de 24 à 6144. Clavier ou glissement du doigt, trois Souffles pour annuler un coup. Rappelle les jeux de fusion de tuiles coulissantes.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Concept : un menu nocturne où des spores lumineuses montent dans une aurore lente ; un plateau frais et sobre pour jouer, une seule touche corail pour l'action. */
+:root {
+  --bg: #e9f0ef;
+  --panel: #dbe5e3;
+  --cell: #c9d7d4;
+  --fg: #12262a;
+  --muted: #526a6d;
+  --accent: #d9482a;
+  --accent-fg: #ffffff;
+  --line: #b9cac7;
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --font-body: "Inter", system-ui, "Segoe UI", sans-serif;
+  --g: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1a1c; --panel: #162528; --cell: #1f3236; --fg: #e4efee; --muted: #8ba4a6; --accent: #f06a4a; --accent-fg: #1a0b07; --line: #2a4247; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1a1c; --panel: #162528; --cell: #1f3236; --fg: #e4efee; --muted: #8ba4a6; --accent: #f06a4a; --accent-fg: #1a0b07; --line: #2a4247; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body);
+  padding-block: 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  font-size: 15px; line-height: 1.5;
+}
+.wrap { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 2.4rem; line-height: 1; margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; }
+.sub b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.scores { display: flex; gap: 8px; }
+.score { background: var(--panel); border-radius: 8px; padding: 6px 14px; min-width: 76px; text-align: center; }
+.score span { display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.score b { font-family: var(--font-display); font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.progress { height: 8px; border-radius: 99px; background: var(--panel); overflow: hidden; }
+.progress i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--accent); transition: width 300ms ease-out; }
+.bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.bar p { margin: 0; color: var(--muted); font-size: 0.85rem; min-width: 0; flex: 1 1 140px; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+button {
+  font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer;
+  background: var(--panel); color: var(--fg);
+}
+button.primary { background: var(--accent); color: var(--accent-fg); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.board {
+  position: relative; width: 100%; aspect-ratio: 1; background: var(--panel); border-radius: 14px;
+  padding: var(--g); touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.grid, .tiles { position: absolute; inset: var(--g); }
+.grid { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(5, 1fr); gap: var(--g); }
+.grid i { background: var(--cell); border-radius: 10px; }
+.tile {
+  position: absolute; left: 0; top: 0; width: calc((100% - 4 * var(--g)) / 5); aspect-ratio: 1;
+  transform: translate(calc(var(--c) * (100% + var(--g))), calc(var(--r) * (100% + var(--g))));
+  transition: transform 120ms ease-out;
+}
+.tile > div {
+  width: 100%; height: 100%; border-radius: 10px; color: #fff; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; line-height: 1.05; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.18);
+}
+.tile b { font-family: var(--font-display); font-size: clamp(1.05rem, 5.6vw, 1.6rem); font-variant-numeric: tabular-nums; }
+.tile b.long { font-size: clamp(0.85rem, 4.4vw, 1.3rem); }
+.tile small { font-size: clamp(0.48rem, 2.2vw, 0.64rem); letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.9; }
+.tile.new > div { animation: grow 160ms ease-out; }
+.tile.pop > div { animation: pop 180ms ease-out; }
+@keyframes grow { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.14); } 100% { transform: scale(1); } }
+.veil {
+  position: absolute; inset: 0; border-radius: 14px; display: flex; flex-direction: column; gap: 12px;
+  align-items: center; justify-content: center; text-align: center; padding: 20px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+}
+.veil h2 { font-family: var(--font-display); font-size: 1.9rem; margin: 0; text-wrap: balance; }
+.veil p { margin: 0; color: var(--muted); }
+.veil .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 0; margin: 0; list-style: none; }
+.legend li { display: flex; align-items: center; gap: 6px; font-size: 0.74rem; color: var(--muted); }
+.legend li span { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.legend li.seen { color: var(--fg); font-weight: 600; }
+.legend li.goal { color: var(--accent); font-weight: 600; }
+.hint { color: var(--muted); font-size: 0.8rem; margin: 0; }
 
+/* Menu nocturne */
+.menu {
+  position: fixed; inset: 0; z-index: 50; overflow-y: auto; display: flex; background: #050d10; color: #e6f2f0;
+}
+.fxwrap { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.aurora { position: absolute; inset: -25%; filter: blur(70px); }
+.aurora i { position: absolute; border-radius: 50%; display: block; }
+.a1 { width: 60vmax; height: 60vmax; left: -5%; top: -10%; background: radial-gradient(circle, rgba(16,158,146,0.75), transparent 65%); animation: drift1 24s ease-in-out infinite alternate; }
+.a2 { width: 55vmax; height: 55vmax; right: -5%; top: 5%; background: radial-gradient(circle, rgba(92,64,190,0.6), transparent 65%); animation: drift2 30s ease-in-out infinite alternate; }
+.a3 { width: 50vmax; height: 50vmax; left: 20%; bottom: -5%; background: radial-gradient(circle, rgba(214,84,48,0.42), transparent 65%); animation: drift3 27s ease-in-out infinite alternate; }
+@keyframes drift1 { from { transform: translate(0, 0) scale(1); } to { transform: translate(14vmax, 10vmax) scale(1.2); } }
+@keyframes drift2 { from { transform: translate(0, 0) scale(1.1); } to { transform: translate(-16vmax, 8vmax) scale(0.9); } }
+@keyframes drift3 { from { transform: translate(0, 0) scale(0.9); } to { transform: translate(-10vmax, -12vmax) scale(1.25); } }
+#fx { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 40%, rgba(2,6,8,0.75) 100%); }
+.menu-inner {
+  position: relative; margin: auto; width: 100%; max-width: 520px; text-align: center;
+  display: flex; flex-direction: column; gap: 18px; align-items: center;
+  padding-block: max(28px, env(safe-area-inset-top, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  animation: rise 700ms ease-out both;
+}
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.eyebrow { font-size: 0.72rem; letter-spacing: 0.22em; text-transform: uppercase; color: #8fb3b0; margin: 0; }
+.menu h2 {
+  font-family: var(--font-display); font-weight: 700; font-size: clamp(3rem, 15vw, 4.6rem); line-height: 0.95; margin: 0;
+  letter-spacing: -0.03em; color: #f1fbf9; text-shadow: 0 0 40px rgba(64,210,190,0.35);
+}
+.ask { margin: 6px 0 0; font-size: 1rem; color: #b6cdca; }
+.pick { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 108px; justify-content: center; }
+.pick b {
+  font-family: var(--font-display); font-weight: 700; font-size: clamp(3.4rem, 18vw, 5.4rem); line-height: 1;
+  font-variant-numeric: tabular-nums; transition: color 300ms; text-shadow: 0 0 36px currentColor;
+}
+.pick span { font-size: 0.9rem; color: #a9c3c0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 440px; }
+.chip {
+  background: rgba(255,255,255,0.06); color: #dcebe8; border: 1px solid rgba(255,255,255,0.14); border-radius: 99px;
+  padding: 8px 16px; font-variant-numeric: tabular-nums; backdrop-filter: blur(6px);
+  transition: background 200ms, border-color 200ms, transform 200ms;
+}
+.chip:hover { background: rgba(255,255,255,0.12); transform: translateY(-2px); }
+.chip[aria-pressed="true"] { background: #f3fbf9; color: #08201f; border-color: #f3fbf9; }
+.chip:focus-visible, .go:focus-visible, .ghost:focus-visible { outline: 3px solid #7ff0dd; outline-offset: 3px; }
+.go {
+  background: var(--accent); color: var(--accent-fg); font-size: 1.05rem; padding: 14px 34px; border-radius: 99px;
+  animation: glow 3s ease-in-out infinite;
+}
+@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(240,106,74,0.0), 0 8px 30px rgba(240,106,74,0.25); } 50% { box-shadow: 0 0 0 8px rgba(240,106,74,0.12), 0 8px 40px rgba(240,106,74,0.4); } }
+.ghost { background: transparent; color: #a9c3c0; text-decoration: underline; text-underline-offset: 4px; padding: 6px 10px; }
+.rules { margin: 4px 0 0; max-width: 400px; font-size: 0.82rem; color: #8fa9a6; }
+@media (prefers-reduced-motion: reduce) {
+  .tile { transition: none; } .tile > div { animation: none !important; }
+  .aurora i, .menu-inner, .go { animation: none !important; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Paliers</h1>
+      <p class="sub">Objectif <b id="goalVal">192</b> · plus haute pousse <b id="topVal">3</b></p>
+    </div>
+    <div class="scores">
+      <div class="score"><span>Score</span><b id="score">0</b></div>
+      <div class="score"><span>Record</span><b id="best">0</b></div>
+    </div>
+  </header>
+
+  <div class="progress" aria-hidden="true"><i id="prog"></i></div>
+
+  <div class="bar">
+    <p id="status">Flèches, ZQSD ou glissement du doigt.</p>
+    <div class="btns">
+      <button id="menuBtn" type="button">Menu</button>
+      <button id="undo" type="button">Souffle (3)</button>
+      <button id="restart" type="button" class="primary">Rejouer</button>
+    </div>
+  </div>
+
+  <div class="board" id="board" tabindex="0" aria-label="Plateau de jeu 5 par 5">
+    <div class="grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="veil" id="veil" hidden></div>
+  </div>
+
+  <ul class="legend" id="legend"></ul>
+  <p class="hint">Chaque déplacement fait apparaître un 3. Un Souffle annule le dernier coup, trois par partie.</p>
+</div>
+
+<section class="menu" id="menu" aria-label="Menu principal">
+  <div class="fxwrap" aria-hidden="true">
+    <div class="aurora"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+    <canvas id="fx"></canvas>
+    <div class="vignette"></div>
+  </div>
+  <div class="menu-inner">
+    <p class="eyebrow">Jeu de fusion</p>
+    <h2>Paliers</h2>
+    <p class="ask">Choisissez le nombre à atteindre</p>
+    <div class="pick" aria-live="polite"><b id="pickVal">192</b><span id="pickInfo"></span></div>
+    <div class="chips" id="chips" role="group" aria-label="Objectif"></div>
+    <button class="go" id="go" type="button">Lancer la partie</button>
+    <button class="ghost" id="resume" type="button" hidden>Reprendre la partie en cours</button>
+    <p class="rules">Faites glisser les pousses. Deux nombres identiques fusionnent en un nombre deux fois plus grand. Formez exactement le nombre choisi pour gagner.</p>
+  </div>
+</section>
+
+<script>
+(function () {
+  var N = 5, MAXL = 12;
+  var NAMES = ["Graine", "Pousse", "Tige", "Bourgeon", "Feuille", "Fleur", "Fruit", "Cime", "Bosquet", "Forêt", "Aurore", "Éden"];
+  var HUES = [205, 190, 168, 140, 95, 48, 30, 12, 350, 318, 285, 255];
+  function val(l) { return 3 * Math.pow(2, l - 1); }
+  function color(l) { return "hsl(" + HUES[l - 1] + ", 52%, 38%)"; }
+  function level(l) { return l <= 5 ? "Découverte" : l <= 7 ? "Classique" : l <= 9 ? "Défi" : l === 10 ? "Expert" : "Légendaire"; }
+
+  var tilesEl = document.getElementById("tiles");
+  var veil = document.getElementById("veil");
+  var scoreEl = document.getElementById("score");
+  var bestEl = document.getElementById("best");
+  var undoBtn = document.getElementById("undo");
+  var statusEl = document.getElementById("status");
+  var legendEl = document.getElementById("legend");
+  var goalValEl = document.getElementById("goalVal");
+  var topValEl = document.getElementById("topVal");
+  var progEl = document.getElementById("prog");
+  var menu = document.getElementById("menu");
+  var board = document.getElementById("board");
+
+  var tiles = [], score = 0, best = 0, nextId = 1, history = [], breaths = 3, won = false, over = false, busy = false, maxLevel = 1;
+  var tl = 8, pickL = 8, hasGame = false;
+
+  function bestKey() { return "paliers-best-" + tl; }
+  function loadBest() {
+    best = 0;
+    try { best = parseInt(localStorage.getItem(bestKey()) || "0", 10) || 0; } catch (e) {}
+    bestEl.textContent = best;
+  }
+
+  function makeEl(t, cls) {
+    var el = document.createElement("div");
+    el.className = "tile" + (cls ? " " + cls : "");
+    el.innerHTML = "<div></div>";
+    t.el = el;
+    tilesEl.appendChild(el);
+    paint(t);
+    place(t);
+  }
+  function paint(t) {
+    var d = t.el.firstChild, v = String(val(t.l));
+    d.style.background = color(t.l);
+    d.innerHTML = "<b" + (v.length > 3 ? ' class="long"' : "") + ">" + v + "</b><small>" + NAMES[t.l - 1] + "</small>";
+  }
+  function place(t) {
+    t.el.style.setProperty("--r", t.r);
+    t.el.style.setProperty("--c", t.c);
+  }
+  function at(r, c) {
+    for (var i = 0; i < tiles.length; i++) if (tiles[i].r === r && tiles[i].c === c) return tiles[i];
+    return null;
+  }
+  function spawn() {
+    var free = [];
+    for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) if (!at(r, c)) free.push([r, c]);
+    if (!free.length) return;
+    var p = free[Math.floor(Math.random() * free.length)];
+    var t = { id: nextId++, r: p[0], c: p[1], l: Math.random() < 0.9 ? 1 : 2 };
+    tiles.push(t);
+    makeEl(t, "new");
+  }
+  function snapshot() {
+    return { score: score, tiles: tiles.map(function (t) { return { id: t.id, r: t.r, c: t.c, l: t.l }; }) };
+  }
+  function restore(s) {
+    tilesEl.innerHTML = "";
+    score = s.score;
+    tiles = s.tiles.map(function (t) { var n = { id: t.id, r: t.r, c: t.c, l: t.l }; makeEl(n); return n; });
+  }
+  function topLevel() { return tiles.reduce(function (m, t) { return Math.max(m, t.l); }, 1); }
+  function updateLegend() {
+    legendEl.innerHTML = "";
+    for (var l = 1; l <= tl; l++) {
+      var li = document.createElement("li");
+      li.className = l === tl ? "goal" : l <= maxLevel ? "seen" : "";
+      li.innerHTML = '<span style="background:' + color(l) + '"></span>' + val(l) + " " + NAMES[l - 1];
+      legendEl.appendChild(li);
+    }
+  }
+  function updateHud() {
+    scoreEl.textContent = score;
+    if (score > best) {
+      best = score; bestEl.textContent = best;
+      try { localStorage.setItem(bestKey(), String(best)); } catch (e) {}
+    }
+    goalValEl.textContent = val(tl);
+    topValEl.textContent = val(maxLevel);
+    progEl.style.width = Math.min(100, ((maxLevel - 1) / (tl - 1)) * 100) + "%";
+    undoBtn.textContent = "Souffle (" + breaths + ")";
+    undoBtn.disabled = breaths === 0 || history.length === 0 || busy;
+    updateLegend();
+  }
+
+  function lineCoords(dir, i) {
+    var a = [], k;
+    for (k = 0; k < N; k++) {
+      if (dir === "left") a.push([i, k]);
+      else if (dir === "right") a.push([i, N - 1 - k]);
+      else if (dir === "up") a.push([k, i]);
+      else a.push([N - 1 - k, i]);
+    }
+    return a;
+  }
+
+  function move(dir) {
+    if (busy || over || !veil.hidden || !menu.hidden) return;
+    var before = snapshot();
+    var moved = false, gained = 0, consumed = [], merged = [];
+    for (var i = 0; i < N; i++) {
+      var coords = lineCoords(dir, i);
+      var items = [];
+      coords.forEach(function (p) { var t = at(p[0], p[1]); if (t) items.push(t); });
+      var out = [];
+      items.forEach(function (t) {
+        var last = out[out.length - 1];
+        if (last && last.l === t.l && !last.fused && last.l < MAXL) {
+          last.l++; last.fused = true; t.into = last;
+          gained += val(last.l);
+          consumed.push(t); merged.push(last);
+        } else out.push(t);
+      });
+      out.forEach(function (t, k) {
+        var p = coords[k];
+        if (t.r !== p[0] || t.c !== p[1]) moved = true;
+        t.r = p[0]; t.c = p[1];
+      });
+      items.forEach(function (t) {
+        if (t.into) { t.r = t.into.r; t.c = t.into.c; moved = true; }
+      });
+    }
+    if (!moved) return;
+    busy = true;
+    history.push(before);
+    if (history.length > 1) history.shift();
+    score += gained;
+    tiles.forEach(place);
+    setTimeout(function () {
+      consumed.forEach(function (t) { t.el.remove(); });
+      tiles = tiles.filter(function (t) { return consumed.indexOf(t) === -1; });
+      merged.forEach(function (t) {
+        t.fused = false;
+        paint(t);
+        t.el.classList.remove("pop"); void t.el.offsetWidth; t.el.classList.add("pop");
+        if (t.l > maxLevel) maxLevel = t.l;
+      });
+      tiles.forEach(function (t) { t.into = null; });
+      spawn();
+      busy = false;
+      updateHud();
+      checkEnd();
+    }, 125);
+    updateHud();
+  }
+
+  function canMove() {
+    if (tiles.length < N * N) return true;
+    for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) {
+      var t = at(r, c), right = at(r, c + 1), down = at(r + 1, c);
+      if (right && right.l === t.l) return true;
+      if (down && down.l === t.l) return true;
+    }
+    return false;
+  }
+  function showVeil(title, text, buttons) {
+    veil.innerHTML = "<h2>" + title + "</h2><p>" + text + "</p><div class='row'></div>";
+    var row = veil.querySelector(".row");
+    buttons.forEach(function (b) {
+      var el = document.createElement("button");
+      el.type = "button"; el.textContent = b.label;
+      if (b.primary) el.className = "primary";
+      el.addEventListener("click", b.fn);
+      row.appendChild(el);
+    });
+    veil.hidden = false;
+  }
+  function checkEnd() {
+    if (!won && maxLevel >= tl) {
+      won = true;
+      statusEl.textContent = "Objectif atteint : " + val(tl) + ".";
+      showVeil("Objectif " + val(tl) + " atteint", "Score : " + score + ". Vous pouvez continuer à fusionner si vous le souhaitez.", [
+        { label: "Rejouer", primary: true, fn: start },
+        { label: "Continuer", fn: function () { veil.hidden = true; board.focus(); } },
+        { label: "Menu", fn: openMenu }
+      ]);
+      return;
+    }
+    if (!canMove()) {
+      over = true;
+      var hasBreath = breaths > 0 && history.length > 0;
+      showVeil("Plateau bloqué", "Plus haute pousse : " + val(maxLevel) + " sur " + val(tl) + (hasBreath ? ". Un Souffle peut encore vous sauver." : "."), [
+        hasBreath ? { label: "Souffle", primary: true, fn: undo } : { label: "Rejouer", primary: true, fn: start },
+        hasBreath ? { label: "Rejouer", fn: start } : null,
+        { label: "Menu", fn: openMenu }
+      ].filter(Boolean));
+    }
+  }
+  function undo() {
+    if (busy || breaths === 0 || !history.length) return;
+    restore(history.pop());
+    breaths--; over = false; veil.hidden = true;
+    maxLevel = topLevel();
+    updateHud();
+  }
+  function start() {
+    tilesEl.innerHTML = "";
+    tiles = []; score = 0; nextId = 1; history = []; breaths = 3; won = false; over = false; busy = false; maxLevel = 1;
+    veil.hidden = true;
+    hasGame = true;
+    statusEl.textContent = "Flèches, ZQSD ou glissement du doigt.";
+    loadBest();
+    spawn(); spawn();
+    updateHud();
+    board.focus();
+  }
+
+  /* ---- Menu ---- */
+  var chipsEl = document.getElementById("chips");
+  var pickValEl = document.getElementById("pickVal");
+  var pickInfoEl = document.getElementById("pickInfo");
+  var resumeBtn = document.getElementById("resume");
+
+  function buildChips() {
+    chipsEl.innerHTML = "";
+    for (var l = 4; l <= MAXL; l++) {
+      (function (l) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "chip"; b.textContent = val(l);
+        b.setAttribute("aria-pressed", l === pickL ? "true" : "false");
+        b.addEventListener("click", function () { pickL = l; refreshPick(); });
+        chipsEl.appendChild(b);
+      })(l);
+    }
+  }
+  function refreshPick() {
+    pickValEl.textContent = val(pickL);
+    pickValEl.style.color = "hsl(" + HUES[pickL - 1] + ", 75%, 68%)";
+    pickInfoEl.textContent = NAMES[pickL - 1] + " · " + level(pickL);
+    Array.prototype.forEach.call(chipsEl.children, function (b, i) {
+      b.setAttribute("aria-pressed", i + 4 === pickL ? "true" : "false");
+    });
+  }
+  function openMenu() {
+    pickL = tl;
+    refreshPick();
+    resumeBtn.hidden = !(hasGame && !over);
+    menu.hidden = false;
+    fxStart();
+    document.getElementById("go").focus();
+  }
+  function closeMenu() { menu.hidden = true; fxStop(); }
+
+  document.getElementById("go").addEventListener("click", function () {
+    tl = pickL; closeMenu(); start();
+  });
+  resumeBtn.addEventListener("click", function () { closeMenu(); board.focus(); });
+  document.getElementById("menuBtn").addEventListener("click", openMenu);
+
+  /* ---- Fond animé : spores lumineuses ---- */
+  var cv = document.getElementById("fx"), ctx = cv.getContext("2d");
+  var W = 0, H = 0, parts = [], raf = 0;
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function mk(init) {
+    return {
+      x: Math.random() * W, y: init ? Math.random() * H : H + 12,
+      r: 1 + Math.random() * 2.6, vy: 0.12 + Math.random() * 0.38, ph: Math.random() * 6.28,
+      sw: 0.3 + Math.random() * 0.9, h: HUES[Math.floor(Math.random() * HUES.length)], a: 0.35 + Math.random() * 0.55
+    };
+  }
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = cv.clientWidth; H = cv.clientHeight;
+    if (!W || !H) return;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var n = Math.round(Math.min(90, (W * H) / 14000));
+    parts = [];
+    for (var i = 0; i < n; i++) parts.push(mk(true));
+  }
+  function frame(t) {
+    ctx.clearRect(0, 0, W, H);
+    var i, j, p, q, d;
+    ctx.shadowBlur = 14;
+    for (i = 0; i < parts.length; i++) {
+      p = parts[i];
+      if (!reduce) {
+        p.y -= p.vy; p.x += Math.sin(t / 1800 * p.sw + p.ph) * 0.25;
+        if (p.y < -12) parts[i] = p = mk(false);
+      }
+      var tw = 0.6 + 0.4 * Math.sin(t / 700 + p.ph);
+      var c = "hsla(" + p.h + ", 85%, 66%, " + (p.a * tw) + ")";
+      ctx.fillStyle = c; ctx.shadowColor = c;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.2832); ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1;
+    for (i = 0; i < parts.length; i++) {
+      p = parts[i];
+      for (j = i + 1; j < parts.length; j++) {
+        q = parts[j];
+        d = Math.hypot(p.x - q.x, p.y - q.y);
+        if (d < 90) {
+          ctx.strokeStyle = "rgba(140, 230, 215, " + ((1 - d / 90) * 0.13) + ")";
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+        }
+      }
+    }
+    if (!reduce) raf = requestAnimationFrame(frame);
+  }
+  function fxStart() {
+    resize();
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(frame);
+  }
+  function fxStop() { cancelAnimationFrame(raf); }
+  window.addEventListener("resize", function () { if (!menu.hidden) resize(); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) fxStop(); else if (!menu.hidden) fxStart();
+  });
+
+  /* ---- Commandes ---- */
+  document.addEventListener("keydown", function (e) {
+    if (!menu.hidden) return;
+    var map = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", q: "left", a: "left", d: "right", z: "up", w: "up", s: "down" };
+    var d = map[e.key];
+    if (d) { e.preventDefault(); move(d); }
+    else if (e.key === "u") { undo(); }
+  });
+  var sx = 0, sy = 0, tracking = false;
+  board.addEventListener("touchstart", function (e) {
+    if (e.touches.length !== 1) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true;
+  }, { passive: true });
+  board.addEventListener("touchend", function (e) {
+    if (!tracking) return; tracking = false;
+    var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? "right" : "left");
+    else move(dy > 0 ? "down" : "up");
+  }, { passive: true });
+  undoBtn.addEventListener("click", undo);
+  document.getElementById("restart").addEventListener("click", start);
+
+  buildChips();
+  loadBest();
+  updateHud();
+  openMenu();
+})();
+</script>
+
+</body></html>
