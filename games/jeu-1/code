@@ -557,7 +557,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 {
   "id": "paliers",
   "name": "Paliers",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "category": "Réflexion",
   "entry_point": "Paliers.html"
 }
